@@ -24,7 +24,7 @@ namespace SimpleBanking.Api.Controllers
         [HttpGet("{accountNumber}")]
         public async Task<ActionResult<AccountResponse>> Get(string accountNumber, CancellationToken ct)
         {
-            return await _bankingService.GetByNumberAsync(accountNumber, ct));
+            return await _bankingService.GetByNumberAsync(accountNumber, ct);
         }
 
         [HttpGet]

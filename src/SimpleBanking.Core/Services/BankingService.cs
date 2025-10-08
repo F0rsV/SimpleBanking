@@ -1,8 +1,8 @@
 ﻿using SimpleBanking.Core.Abstractions;
 using SimpleBanking.Core.Contracts;
 using SimpleBanking.Core.Domain;
+using SimpleBanking.Core.Errors;
 using SimpleBanking.Core.Services.Interfaces;
-using System.ComponentModel.DataAnnotations;
 
 namespace SimpleBanking.Core.Services
 {
@@ -19,12 +19,12 @@ namespace SimpleBanking.Core.Services
 
         public async Task<AccountResponse> CreateAccountAsync(CreateAccountRequest req, CancellationToken ct)
         {
-            if (req.InitialBalance < 0) throw new ValidationException("Initial balance cannot be negative.");
+            if (req.InitialBalance < 0) throw new DomainValidationException("Initial balance cannot be negative.");
 
-            if (string.IsNullOrWhiteSpace(req.AccountNumber)) throw new ValidationException("Account number required.");
+            if (string.IsNullOrWhiteSpace(req.AccountNumber)) throw new DomainValidationException("Account number required.");
 
             var existingAccount = await _accounts.GetByNumberAsync(req.AccountNumber, ct);
-            if (existingAccount is not null) throw new InvalidOperationException($"Account {req.AccountNumber} already exists.");
+            if (existingAccount is not null) throw new DomainConflictException($"Account {req.AccountNumber} already exists.");
 
             var newAccount = new Account
             {
@@ -53,7 +53,7 @@ namespace SimpleBanking.Core.Services
         public async Task<AccountResponse> GetByNumberAsync(string accountNumber, CancellationToken ct)
         {
             var account = await _accounts.GetByNumberAsync(accountNumber, ct) 
-                ?? throw new KeyNotFoundException($"Account {accountNumber} not found.");
+                ?? throw new EntityNotFoundException($"Account {accountNumber} not found.");
 
             return AccountResponse.From(account);
         }
@@ -66,10 +66,10 @@ namespace SimpleBanking.Core.Services
 
         public async Task<AccountResponse> DepositAsync(string accountNumber, decimal amount, CancellationToken ct)
         {
-            if (amount <= 0) throw new ValidationException("Amount must be positive.");
+            if (amount <= 0) throw new DomainValidationException("Amount must be positive.");
 
             var account = await _accounts.GetByNumberAsync(accountNumber, ct) 
-                ?? throw new KeyNotFoundException($"Account {accountNumber} not found.");
+                ?? throw new EntityNotFoundException($"Account {accountNumber} not found.");
 
             account.Balance += amount;
             account.UpdatedAt = DateTime.UtcNow;
@@ -81,12 +81,12 @@ namespace SimpleBanking.Core.Services
 
         public async Task<AccountResponse> WithdrawAsync(string accountNumber, decimal amount, CancellationToken ct)
         {
-            if (amount <= 0) throw new ValidationException("Amount must be positive.");
+            if (amount <= 0) throw new DomainValidationException("Amount must be positive.");
 
             var account = await _accounts.GetByNumberAsync(accountNumber, ct) 
-                ?? throw new KeyNotFoundException($"Account {accountNumber} not found.");
+                ?? throw new EntityNotFoundException($"Account {accountNumber} not found.");
 
-            if (account.Balance < amount) throw new ValidationException("Insufficient funds.");
+            if (account.Balance < amount) throw new DomainValidationException("Insufficient funds.");
 
             account.Balance -= amount;
             account.UpdatedAt = DateTime.UtcNow;
@@ -98,17 +98,17 @@ namespace SimpleBanking.Core.Services
 
         public async Task TransferAsync(string fromAccountNumber, string toAccountNumber, decimal amount, CancellationToken ct)
         {
-            if (fromAccountNumber == toAccountNumber) throw new ValidationException("Cannot transfer to the same account.");
+            if (fromAccountNumber == toAccountNumber) throw new DomainValidationException("Cannot transfer to the same account.");
 
-            if (amount <= 0) throw new ValidationException("Amount must be positive.");
+            if (amount <= 0) throw new DomainValidationException("Amount must be positive.");
 
             var accountFrom = await _accounts.GetByNumberAsync(fromAccountNumber, ct) 
-                ?? throw new KeyNotFoundException($"Account {fromAccountNumber} not found.");
+                ?? throw new EntityNotFoundException($"Account {fromAccountNumber} not found.");
 
             var accountTo = await _accounts.GetByNumberAsync(toAccountNumber, ct)
-                ?? throw new KeyNotFoundException($"Account {toAccountNumber} not found.");
+                ?? throw new EntityNotFoundException($"Account {toAccountNumber} not found.");
 
-            if (accountFrom.Balance < amount) throw new ValidationException("Insufficient funds.");
+            if (accountFrom.Balance < amount) throw new DomainValidationException("Insufficient funds.");
 
             accountFrom.Balance -= amount;
             accountFrom.UpdatedAt = DateTime.UtcNow;

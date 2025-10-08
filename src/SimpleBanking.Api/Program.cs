@@ -12,9 +12,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-builder.Services.AddDbContext<BankingDbContext>(options 
-    => options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? Environment.GetEnvironmentVariable("DB_CONNECTION")!));
+var connectionString = Environment.GetEnvironmentVariable("DB_CONNECTION") 
+    ?? builder.Configuration.GetConnectionString("DefaultConnection") 
+    ?? throw new InvalidOperationException("No DB connection string configured.");
+
+builder.Services.AddDbContext<BankingDbContext>(opt =>
+    opt.UseNpgsql(connectionString, o => o.EnableRetryOnFailure(5, TimeSpan.FromSeconds(2), null)));
 
 builder.Services.AddScoped<IAccountRepository, AccountRepository>();
 builder.Services.AddScoped<ITransactionRepository, TransactionRepository>();
@@ -24,16 +27,11 @@ builder.Services.AddControllers();
 
 var app = builder.Build();
 
-
-// TEMP FOR DEV LOCAL TEST
-/*
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<BankingDbContext>();
     db.Database.Migrate();
 }
-*/
-
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

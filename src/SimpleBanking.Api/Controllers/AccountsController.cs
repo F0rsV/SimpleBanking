@@ -8,48 +8,29 @@ namespace SimpleBanking.Api.Controllers
     [Route("api/[controller]")]
     public class AccountsController : ControllerBase
     {
-        private readonly IBankingService _bankingService;
+        private readonly IAccountService _accountService;
 
-        public AccountsController(IBankingService bankingService) 
+        public AccountsController(IAccountService accountService) 
         {
-            _bankingService = bankingService;
+            _accountService = accountService;
         }
 
         [HttpPost]
         public async Task<ActionResult<AccountResponse>> Create([FromBody] CreateAccountRequest req, CancellationToken ct)
         {
-            return Ok(await _bankingService.CreateAccountAsync(req, ct));
+            return Ok(await _accountService.CreateAccountAsync(req, ct));
         }
 
         [HttpGet("{accountNumber}")]
         public async Task<ActionResult<AccountResponse>> Get(string accountNumber, CancellationToken ct)
         {
-            return await _bankingService.GetByNumberAsync(accountNumber, ct);
+            return await _accountService.GetByNumberAsync(accountNumber, ct);
         }
 
         [HttpGet]
         public async Task<ActionResult<IReadOnlyList<AccountResponse>>> List(CancellationToken ct)
         {
-            return Ok(await _bankingService.ListAsync(ct));
-        }
-
-        [HttpPost("{accountNumber}/deposit")]
-        public async Task<ActionResult<AccountResponse>> Deposit(string accountNumber, [FromBody] DepositRequest req, CancellationToken ct)
-        {
-            return Ok(await _bankingService.DepositAsync(accountNumber, req.Amount, ct));
-        }
-
-        [HttpPost("{accountNumber}/withdraw")]
-        public async Task<ActionResult<AccountResponse>> Withdraw(string accountNumber, [FromBody] WithdrawRequest req, CancellationToken ct)
-        {
-            return Ok(await _bankingService.WithdrawAsync(accountNumber, req.Amount, ct));
-        }
-
-        [HttpPost("transfer")]
-        public async Task<IActionResult> Transfer([FromBody] TransferRequest req, CancellationToken ct)
-        {
-            await _bankingService.TransferAsync(req.FromAccountNumber, req.ToAccountNumber, req.Amount, ct);
-            return NoContent();
+            return Ok(await _accountService.ListAsync(ct));
         }
     }
 }

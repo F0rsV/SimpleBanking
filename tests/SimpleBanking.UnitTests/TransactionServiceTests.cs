@@ -1,7 +1,6 @@
 ﻿using FluentAssertions;
 using NSubstitute;
 using SimpleBanking.Core.Abstractions;
-using SimpleBanking.Core.Contracts;
 using SimpleBanking.Core.Domain;
 using SimpleBanking.Core.Errors;
 using SimpleBanking.Core.Services;
@@ -9,26 +8,15 @@ using SimpleBanking.Core.Services.Interfaces;
 
 namespace SimpleBanking.UnitTests
 {
-    public class BankingServiceTests
+    public class TransactionServiceTests
     {
-        private readonly IAccountRepository _accounts = Substitute.For<IAccountRepository>();
+        private readonly ITransactionService _transactionService;
         private readonly ITransactionRepository _transactions = Substitute.For<ITransactionRepository>();
-        private readonly IBankingService _bankingService;
+        private readonly IAccountRepository _accounts = Substitute.For<IAccountRepository>();
 
-        public BankingServiceTests()
+        public TransactionServiceTests() 
         {
-            _bankingService = new BankingService(_accounts, _transactions);
-        }
-
-        [Fact]
-        public async Task CreateAccount_InitialDeposit_Succeeds()
-        {
-            _accounts.GetByNumberAsync("A-001", Arg.Any<CancellationToken>()).Returns((Account?)null);
-
-            var response = await _bankingService.CreateAccountAsync(new CreateAccountRequest("Alice", "A-001", 100m, "USD"), CancellationToken.None);
-
-            response.Balance.Should().Be(100m);
-            await _accounts.Received().SaveChangesAsync(Arg.Any<CancellationToken>());
+            _transactionService = new TransactionService(_transactions, _accounts);
         }
 
         [Fact]
@@ -36,13 +24,13 @@ namespace SimpleBanking.UnitTests
         {
             _accounts.GetByNumberAsync("A-002", Arg.Any<CancellationToken>())
                 .Returns(new Account
-            {
-                OwnerName = "Alice",
-                AccountNumber = "A-002",
-                Balance = 10m
-            });
+                {
+                    OwnerName = "Alice",
+                    AccountNumber = "A-002",
+                    Balance = 10m
+                });
 
-            var responce = async () => await _bankingService.WithdrawAsync("A-002", 50m, CancellationToken.None);
+            var responce = async () => await _transactionService.WithdrawAsync("A-002", 50m, CancellationToken.None);
             await responce.Should().ThrowAsync<DomainValidationException>().WithMessage("*Insufficient*");
         }
 
@@ -66,7 +54,7 @@ namespace SimpleBanking.UnitTests
             _accounts.GetByNumberAsync("A-100", Arg.Any<CancellationToken>()).Returns(accountFrom);
             _accounts.GetByNumberAsync("A-200", Arg.Any<CancellationToken>()).Returns(accountTo);
 
-            await _bankingService.TransferAsync("A-100", "A-200", 50m, CancellationToken.None);
+            await _transactionService.TransferAsync("A-100", "A-200", 50m, CancellationToken.None);
 
             accountFrom.Balance.Should().Be(150m);
             accountTo.Balance.Should().Be(60m);

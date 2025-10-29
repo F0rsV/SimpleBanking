@@ -10,11 +10,19 @@ namespace SimpleBanking.Core.Services
     {
         private readonly ITransactionRepository _transactions;
         private readonly IAccountRepository _accounts;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public TransactionService(ITransactionRepository transactions, IAccountRepository accounts) 
+        public TransactionService(ITransactionRepository transactions, IAccountRepository accounts, IUnitOfWork unitOfWork) 
         {
             _transactions = transactions;
             _accounts = accounts;
+            _unitOfWork = unitOfWork;
+        }
+
+        public async Task<IReadOnlyList<TransactionResponse>> GetByAccountNumberAsync(string accountNumber, CancellationToken ct)
+        {
+            var transactions = await _transactions.GetByAccountNumberAsync(accountNumber, ct);
+            return transactions.Select(TransactionResponse.From).ToList();
         }
 
         public async Task<AccountResponse> DepositAsync(string accountNumber, decimal amount, CancellationToken ct)
@@ -28,7 +36,8 @@ namespace SimpleBanking.Core.Services
             account.UpdatedAt = DateTime.UtcNow;
 
             await _transactions.AddAsync(new Transaction { AccountId = account.Id, Type = TransactionType.Deposit, Amount = amount }, ct);
-            await _accounts.SaveChangesAsync(ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+
             return AccountResponse.From(account);
         }
 
@@ -45,7 +54,8 @@ namespace SimpleBanking.Core.Services
             account.UpdatedAt = DateTime.UtcNow;
 
             await _transactions.AddAsync(new Transaction { AccountId = account.Id, Type = TransactionType.Withdraw, Amount = amount }, ct);
-            await _accounts.SaveChangesAsync(ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+
             return AccountResponse.From(account);
         }
 
@@ -63,28 +73,31 @@ namespace SimpleBanking.Core.Services
 
             if (accountFrom.Balance < amount) throw new DomainValidationException("Insufficient funds.");
 
-            accountFrom.Balance -= amount;
-            accountFrom.UpdatedAt = DateTime.UtcNow;
-            accountTo.Balance += amount;
-            accountTo.UpdatedAt = DateTime.UtcNow;
 
-            await _transactions.AddAsync(new Transaction
+            await _unitOfWork.ExecuteInTransactionAsync(async () =>
             {
-                AccountId = accountFrom.Id,
-                Type = TransactionType.TransferOut,
-                Amount = amount,
-                RelatedAccountId = accountTo.Id
-            }, ct);
+                accountFrom.Balance -= amount;
+                accountFrom.UpdatedAt = DateTime.UtcNow;
+                accountTo.Balance += amount;
+                accountTo.UpdatedAt = DateTime.UtcNow;
 
-            await _transactions.AddAsync(new Transaction
-            {
-                AccountId = accountTo.Id,
-                Type = TransactionType.TransferIn,
-                Amount = amount,
-                RelatedAccountId = accountFrom.Id
-            }, ct);
+                await _transactions.AddAsync(new Transaction
+                {
+                    AccountId = accountFrom.Id,
+                    Type = TransactionType.TransferOut,
+                    Amount = amount,
+                    RelatedAccountId = accountTo.Id
+                }, ct);
 
-            await _accounts.SaveChangesAsync(ct);
+                await _transactions.AddAsync(new Transaction
+                {
+                    AccountId = accountTo.Id,
+                    Type = TransactionType.TransferIn,
+                    Amount = amount,
+                    RelatedAccountId = accountFrom.Id
+                }, ct);
+
+            }, ct);
         }
     }
 }

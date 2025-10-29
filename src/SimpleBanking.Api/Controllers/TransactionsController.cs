@@ -4,6 +4,8 @@ using SimpleBanking.Core.Services.Interfaces;
 
 namespace SimpleBanking.Api.Controllers
 {
+    [ApiController]
+    [Route("api/accounts")]
     public class TransactionsController : ControllerBase
     {
         private readonly ITransactionService _transactionService;
@@ -11,6 +13,13 @@ namespace SimpleBanking.Api.Controllers
         public TransactionsController(ITransactionService transactionService) 
         {
             _transactionService = transactionService;
+        }
+
+
+        [HttpGet("{accountNumber}/transactions")]
+        public async Task<ActionResult<IReadOnlyList<TransactionResponse>>> List(string accountNumber, CancellationToken ct)
+        {
+            return Ok(await _transactionService.GetByAccountNumberAsync(accountNumber, ct));
         }
 
         [HttpPost("{accountNumber}/deposit")]

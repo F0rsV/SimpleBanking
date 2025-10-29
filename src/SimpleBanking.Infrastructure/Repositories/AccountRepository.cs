@@ -27,10 +27,5 @@ namespace SimpleBanking.Infrastructure.Repositories
         {
             return _db.Accounts.AddAsync(account, ct).AsTask();
         }
-
-        public Task SaveChangesAsync(CancellationToken ct)
-        {
-            return _db.SaveChangesAsync(ct);
-        }
     }
 }

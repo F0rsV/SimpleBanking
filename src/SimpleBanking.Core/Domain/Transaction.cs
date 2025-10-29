@@ -12,5 +12,9 @@
 
         public Guid? RelatedAccountId { get; set; }
         public string? Description { get; set; }
+
+        // Nav
+        public Account Account { get; set; } = null!;
+        public Account? RelatedAccount { get; set; }
     }
 }

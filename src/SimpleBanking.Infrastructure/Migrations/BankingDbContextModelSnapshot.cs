@@ -86,9 +86,36 @@ namespace SimpleBanking.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("RelatedAccountId");
+
                     b.HasIndex("AccountId", "Timestamp");
 
                     b.ToTable("Transactions");
+                });
+
+            modelBuilder.Entity("SimpleBanking.Core.Domain.Transaction", b =>
+                {
+                    b.HasOne("SimpleBanking.Core.Domain.Account", "Account")
+                        .WithMany("Transactions")
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SimpleBanking.Core.Domain.Account", "RelatedAccount")
+                        .WithMany("RelatedTransactions")
+                        .HasForeignKey("RelatedAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Account");
+
+                    b.Navigation("RelatedAccount");
+                });
+
+            modelBuilder.Entity("SimpleBanking.Core.Domain.Account", b =>
+                {
+                    b.Navigation("RelatedTransactions");
+
+                    b.Navigation("Transactions");
                 });
 #pragma warning restore 612, 618
         }

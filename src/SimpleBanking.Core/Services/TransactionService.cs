@@ -10,11 +10,13 @@ namespace SimpleBanking.Core.Services
     {
         private readonly ITransactionRepository _transactions;
         private readonly IAccountRepository _accounts;
+        private readonly IUnitOfWork _unitOfWork;
 
         public TransactionService(ITransactionRepository transactions, IAccountRepository accounts) 
         {
             _transactions = transactions;
             _accounts = accounts;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<AccountResponse> DepositAsync(string accountNumber, decimal amount, CancellationToken ct)
@@ -28,7 +30,8 @@ namespace SimpleBanking.Core.Services
             account.UpdatedAt = DateTime.UtcNow;
 
             await _transactions.AddAsync(new Transaction { AccountId = account.Id, Type = TransactionType.Deposit, Amount = amount }, ct);
-            await _accounts.SaveChangesAsync(ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+
             return AccountResponse.From(account);
         }
 
@@ -45,7 +48,8 @@ namespace SimpleBanking.Core.Services
             account.UpdatedAt = DateTime.UtcNow;
 
             await _transactions.AddAsync(new Transaction { AccountId = account.Id, Type = TransactionType.Withdraw, Amount = amount }, ct);
-            await _accounts.SaveChangesAsync(ct);
+            await _unitOfWork.SaveChangesAsync(ct);
+
             return AccountResponse.From(account);
         }
 
@@ -63,6 +67,9 @@ namespace SimpleBanking.Core.Services
 
             if (accountFrom.Balance < amount) throw new DomainValidationException("Insufficient funds.");
 
+
+            await _unitOfWork.ExecuteInTransactionAsync(async () =>
+            {
             accountFrom.Balance -= amount;
             accountFrom.UpdatedAt = DateTime.UtcNow;
             accountTo.Balance += amount;
@@ -84,7 +91,7 @@ namespace SimpleBanking.Core.Services
                 RelatedAccountId = accountFrom.Id
             }, ct);
 
-            await _accounts.SaveChangesAsync(ct);
+            }, ct);
         }
     }
 }

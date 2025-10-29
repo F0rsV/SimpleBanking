@@ -9,10 +9,12 @@ namespace SimpleBanking.Core.Services
     public class AccountService : IAccountService
     {
         private readonly IAccountRepository _accounts;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public AccountService(IAccountRepository accounts) 
+        public AccountService(IAccountRepository accounts, IUnitOfWork unitOfWork) 
         {
             _accounts = accounts;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<AccountResponse> CreateAccountAsync(CreateAccountRequest req, CancellationToken ct)
@@ -33,7 +35,7 @@ namespace SimpleBanking.Core.Services
             };
 
             await _accounts.AddAsync(newAccount, ct);
-            await _accounts.SaveChangesAsync(ct);
+            await _unitOfWork.SaveChangesAsync(ct);
 
             return AccountResponse.From(newAccount);
         }
